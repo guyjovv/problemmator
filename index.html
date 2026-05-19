@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мешок с проблемами</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080a0f;
+    --surface: #0d1018;
+    --glow-1: #1a2a4a;
+    --glow-2: #0a1a2e;
+    --text-primary: #e8e4dc;
+    --text-dim: rgba(232, 228, 220, 0.45);
+    --text-faint: rgba(232, 228, 220, 0.2);
+    --accent: #c8a87a;
+    --accent-dim: rgba(200, 168, 122, 0.15);
+    --border: rgba(232, 228, 220, 0.08);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: 'Jost', sans-serif;
+    overflow: hidden;
+  }
+
+  /* ── CANVAS PARTICLES ── */
+  #canvas {
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 0;
+    opacity: 0.55;
+  }
+
+  /* ── AMBIENT GLOW ── */
+  .ambient {
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 30%, rgba(20,50,90,0.35) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 60% at 80% 70%, rgba(10,30,55,0.25) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 50% 10%, rgba(200,168,122,0.04) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: center;
+    padding: 40px 24px;
+    transition: opacity 0.9s cubic-bezier(0.4,0,0.2,1), transform 0.9s cubic-bezier(0.4,0,0.2,1);
+  }
+  .screen.hidden {
+    opacity: 0; pointer-events: none; transform: scale(0.98);
+  }
+
+  /* ── SCREEN 1 ── */
+  #screen1 .inner {
+    max-width: 680px; width: 100%;
+    text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+  }
+
+  .eyebrow {
+    font-family: 'Jost', sans-serif;
+    font-weight: 200;
+    font-size: clamp(9px, 1.5vw, 11px);
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 52px;
+    opacity: 0;
+    animation: fadeUp 1s 0.5s forwards;
+  }
+
+  .question-wrap {
+    position: relative;
+  }
+
+  .question {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(19px, 3.8vw, 30px);
+    line-height: 1.75;
+    color: var(--text-primary);
+    letter-spacing: 0.01em;
+  }
+
+  .question .line {
+    display: block;
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(18px);
+  }
+
+  .question .line:nth-child(1) { animation: lineReveal 1.2s 1.0s forwards; }
+  .question .line:nth-child(2) { animation: lineReveal 1.2s 1.5s forwards; }
+  .question .line:nth-child(3) { animation: lineReveal 1.2s 2.0s forwards; }
+  .question .line:nth-child(4) { animation: lineReveal 1.2s 2.5s forwards; }
+  .question .line:nth-child(5) { animation: lineReveal 1.2s 3.0s forwards; }
+  .question .line:nth-child(6) { animation: lineReveal 1.2s 3.5s forwards; }
+
+  .divider {
+    width: 1px; height: 48px;
+    background: linear-gradient(to bottom, transparent, var(--accent), transparent);
+    margin: 52px auto;
+    opacity: 0;
+    animation: fadeUp 1s 4.2s forwards;
+  }
+
+  .btn-primary {
+    font-family: 'Jost', sans-serif;
+    font-weight: 300;
+    font-size: clamp(11px, 1.8vw, 13px);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    background: transparent;
+    border: 1px solid var(--border);
+    padding: 18px 56px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.4s, color 0.4s;
+    opacity: 0;
+    animation: fadeUp 1s 4.5s forwards;
+  }
+  .btn-primary::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(200,168,122,0.08), transparent);
+    opacity: 0; transition: opacity 0.4s;
+  }
+  .btn-primary:hover { border-color: rgba(200,168,122,0.4); color: var(--accent); }
+  .btn-primary:hover::before { opacity: 1; }
+  .btn-primary:active { transform: scale(0.98); }
+
+  /* ── SCREEN 2 ── */
+  #screen2 .inner {
+    max-width: 620px; width: 100%;
+    display: flex; flex-direction: column; gap: 0;
+  }
+
+  .screen2-top {
+    margin-bottom: 48px;
+  }
+  .screen2-label {
+    font-family: 'Jost', sans-serif;
+    font-weight: 200;
+    font-size: clamp(9px, 1.5vw, 11px);
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 20px;
+    opacity: 0;
+    animation: none;
+  }
+  .screen2-label.show { animation: fadeUp 0.8s 0.2s forwards; }
+
+  .screen2-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(22px, 4vw, 32px);
+    color: var(--text-primary);
+    line-height: 1.4;
+    opacity: 0;
+    animation: none;
+  }
+  .screen2-title.show { animation: fadeUp 1s 0.4s forwards; }
+
+  .textarea-wrap {
+    position: relative;
+    opacity: 0; animation: none;
+  }
+  .textarea-wrap.show { animation: fadeUp 1s 0.7s forwards; }
+
+  textarea {
+    width: 100%;
+    min-height: clamp(140px, 25vh, 200px);
+    background: rgba(255,255,255,0.025);
+    border: 1px solid var(--border);
+    border-bottom: 1px solid rgba(200,168,122,0.2);
+    color: var(--text-primary);
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-size: clamp(16px, 2.5vw, 20px);
+    line-height: 1.7;
+    padding: 24px 28px;
+    resize: none;
+    outline: none;
+    transition: border-color 0.4s, background 0.4s;
+    letter-spacing: 0.01em;
+  }
+  textarea::placeholder { color: var(--text-faint); font-style: italic; }
+  textarea:focus {
+    border-color: rgba(200,168,122,0.3);
+    background: rgba(255,255,255,0.04);
+  }
+
+  .actions {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 32px;
+    opacity: 0; animation: none;
+  }
+  .actions.show { animation: fadeUp 1s 1s forwards; }
+
+  .btn-ghost {
+    font-family: 'Jost', sans-serif;
+    font-weight: 200;
+    font-size: clamp(9px, 1.4vw, 11px);
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    background: none; border: none; cursor: pointer;
+    transition: color 0.3s;
+    padding: 8px 0;
+  }
+  .btn-ghost:hover { color: var(--text-dim); }
+
+  .btn-swap {
+    font-family: 'Jost', sans-serif;
+    font-weight: 300;
+    font-size: clamp(10px, 1.6vw, 12px);
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    background: transparent;
+    border: 1px solid rgba(200,168,122,0.25);
+    padding: 16px 44px;
+    cursor: pointer;
+    position: relative; overflow: hidden;
+    transition: border-color 0.4s, color 0.4s;
+  }
+  .btn-swap::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(200,168,122,0.1), transparent);
+    opacity: 0; transition: opacity 0.4s;
+  }
+  .btn-swap:hover { border-color: rgba(200,168,122,0.5); color: var(--accent); }
+  .btn-swap:hover::before { opacity: 1; }
+  .btn-swap:active { transform: scale(0.98); }
+  .btn-swap:disabled { opacity: 0.3; cursor: default; }
+
+  /* ── SCREEN 3 (result) ── */
+  #screen3 .inner {
+    max-width: 620px; width: 100%;
+    text-align: center;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  .result-label {
+    font-family: 'Jost', sans-serif;
+    font-weight: 200;
+    font-size: clamp(9px, 1.5vw, 11px);
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 52px;
+    opacity: 0; animation: none;
+  }
+  .result-label.show { animation: fadeUp 1s 0.3s forwards; }
+
+  .result-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 300;
+    font-style: italic;
+    font-size: clamp(20px, 3.8vw, 29px);
+    line-height: 1.75;
+    color: var(--text-primary);
+    letter-spacing: 0.01em;
+    opacity: 0; animation: none;
+    filter: blur(0);
+  }
+  .result-text.show { animation: blurReveal 1.4s 0.6s forwards; }
+
+  .result-divider {
+    width: 60px; height: 1px;
+    background: linear-gradient(to right, transparent, var(--accent), transparent);
+    margin: 56px auto 52px;
+    opacity: 0; animation: none;
+  }
+  .result-divider.show { animation: fadeUp 1s 1.6s forwards; }
+
+  .result-actions {
+    display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;
+    opacity: 0; animation: none;
+  }
+  .result-actions.show { animation: fadeUp 1s 1.8s forwards; }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes lineReveal {
+    from { opacity: 0; filter: blur(8px); transform: translateY(18px); }
+    to   { opacity: 1; filter: blur(0);   transform: translateY(0); }
+  }
+
+  @keyframes blurReveal {
+    0%   { opacity: 0; filter: blur(12px); transform: translateY(20px); }
+    60%  { opacity: 0.9; filter: blur(2px); }
+    100% { opacity: 1; filter: blur(0); transform: translateY(0); }
+  }
+
+  /* ── MOBILE ── */
+  @media (max-width: 480px) {
+    .screen { padding: 32px 20px; }
+    .btn-primary { padding: 16px 40px; }
+    .btn-swap { padding: 14px 32px; }
+    textarea { padding: 20px; }
+    .divider { height: 36px; margin: 40px auto; }
+    .screen2-top { margin-bottom: 36px; }
+  }
+
+  /* ── TYPING CURSOR ── */
+  .cursor {
+    display: inline-block;
+    width: 2px; height: 1em;
+    background: var(--accent);
+    margin-left: 3px;
+    vertical-align: middle;
+    animation: blink 1s step-end infinite;
+    opacity: 0;
+  }
+  .cursor.active { opacity: 1; }
+  @keyframes blink { 50% { opacity: 0; } }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<div class="ambient"></div>
+
+<!-- SCREEN 1: QUESTION -->
+<div class="screen" id="screen1">
+  <div class="inner">
+    <div class="eyebrow">Эксперимент</div>
+    <div class="question-wrap">
+      <p class="question">
+        <span class="line">Если бы каждый человек в мире</span>
+        <span class="line">написал свои проблемы на листе бумаги</span>
+        <span class="line">и положил их в общий мешок,</span>
+        <span class="line">рискнули бы вы взять</span>
+        <span class="line">случайную проблему другого человека</span>
+        <span class="line">взамен своих? Или предпочли бы оставить свои?</span>
+      </p>
+    </div>
+    <div class="divider"></div>
+    <button class="btn-primary" id="btnTry">Попробовать</button>
+  </div>
+</div>
+
+<!-- SCREEN 2: INPUT -->
+<div class="screen hidden" id="screen2">
+  <div class="inner">
+    <div class="screen2-top">
+      <div class="screen2-label" id="s2label">Ваша проблема</div>
+      <div class="screen2-title" id="s2title">Напишите то, что вас сейчас беспокоит</div>
+    </div>
+    <div class="textarea-wrap" id="s2wrap">
+      <textarea id="problemInput" placeholder="Пишите свои проблемы..." rows="6"></textarea>
+    </div>
+    <div class="actions" id="s2actions">
+      <button class="btn-ghost" id="btnBack">← Назад</button>
+      <button class="btn-swap" id="btnSwap">Заменить</button>
+    </div>
+  </div>
+</div>
+
+<!-- SCREEN 3: RESULT -->
+<div class="screen hidden" id="screen3">
+  <div class="inner">
+    <div class="result-label" id="r3label">Случайная проблема из мешка</div>
+    <div class="result-text" id="r3text"><span id="r3content"></span><span class="cursor" id="typeCursor"></span></div>
+    <div class="result-divider" id="r3div"></div>
+    <div class="result-actions" id="r3actions">
+      <button class="btn-ghost" id="btnAgain">Попробовать снова</button>
+      <button class="btn-swap" id="btnNew">Другая проблема</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── PARTICLES ──────────────────────────────────────────────────
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H, particles = [];
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+function createParticle() {
+  return {
+    x: Math.random() * W,
+    y: Math.random() * H,
+    r: Math.random() * 1.2 + 0.2,
+    vx: (Math.random() - 0.5) * 0.12,
+    vy: -Math.random() * 0.08 - 0.03,
+    alpha: Math.random() * 0.5 + 0.1,
+    life: 0,
+    maxLife: Math.random() * 400 + 200
+  };
+}
+
+for (let i = 0; i < 90; i++) particles.push(createParticle());
+
+function drawParticles() {
+  ctx.clearRect(0, 0, W, H);
+  particles.forEach((p, i) => {
+    p.x += p.vx; p.y += p.vy; p.life++;
+    const progress = p.life / p.maxLife;
+    const fade = progress < 0.15 ? progress / 0.15 : progress > 0.75 ? (1 - progress) / 0.25 : 1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(200,190,170,${p.alpha * fade})`;
+    ctx.fill();
+    if (p.life >= p.maxLife || p.x < 0 || p.x > W || p.y < 0) particles[i] = createParticle();
+  });
+  requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+// ── PROBLEMS DATA ──────────────────────────────────────────────
+const problems = [
+"Теперь у тебя разбился телефон.",
+"Теперь ты пролил кофе на одежду.",
+"Теперь ты потерял наушники.",
+"Тебе скучно вечером.",
+"Ты опоздал на автобус.",
+"Села «мышка» прямо посреди работы.",
+"Забыл пароль от нужного аккаунта.",
+"Порвался пакет с продуктами по дороге домой.",
+"Закончилась горячая вода, когда ты уже в мыле.",
+"Не можешь найти зарядку для телефона.",
+"Пришло уведомление, которое ты случайно смахнул и не прочитал.",
+"Микроволновка противно пищит каждые 2 минуты.",
+"Носки сползают внутри обуви.",
+"Кончилась туалетная бумага.",
+"Застёжка-молния на куртке заела.",
+"Налил чай — и он оказался вчерашним и горьким.",
+"Споткнулся на ровном месте при людях.",
+"Ноготь зацепился за ткань и треснул.",
+"Не можешь вспомнить, выключил ли утюг.",
+"Кошка скинула со стола что-то нужное.",
+"Забрызгал зеркало, когда чистил зубы.",
+"Случайно лайкнул старое фото врага или бывшего.",
+"Оторвалась пуговица прямо перед выходом.",
+"Вспотел, а дезодорант забыл.",
+"Надел футболку наизнанку и заметил только через час.",
+"Поменяли расположение товаров в магазине — ищешь хлеб 5 минут.",
+"Наушники запутались в кармане в узел.",
+"Прикусил щёку, когда ел.",
+"Ручка перестала писать, а запасной нет.",
+"Нажал «Отмена» вместо «ОК» и потерял введённый текст.",
+"Наступил в лужу в новых носках.",
+"Пришёл в душ — а геля нет, только вода.",
+"Случайно отправил сообщение не тому человеку.",
+"Засохший кусок еды прилип к сковородке.",
+"Открыл молоко — а оно прокисло вчера.",
+"Заусенец на пальце цепляется за всё.",
+"Начал смотреть фильм — и сразу понял, что уже видел.",
+"Подошёл к светофору — только что загорелся красный.",
+"Не можешь открыть пакет с чипсами без ножниц.",
+"Резинка для волос лопнула в самый неподходящий момент.",
+"Порезал палец бумагой.",
+"Не можешь найти пульт от телевизора — а он в диване.",
+"Ремонтник сказал «будет завтра», а сам не пришёл.",
+"Надел носки разного цвета и увидел это только на работе.",
+"Шнурок развязался и наступил на него.",
+"Собака на улице отряхнулась рядом — и ты мокрый.",
+"Случайно нажал «Ответить всем» в рабочем чате.",
+"Мигает лампочка, но не перегорела — просто бесит.",
+"Пересолил суп на последней минуте.",
+"Жвачка прилипла к подошве.",
+"Забыл зонт, а пошёл дождь — только когда вышел.",
+"Не можешь придумать, что съесть, хотя холодильник полон.",
+"Чувствуешь, что заболеваешь, но ещё не совсем — только разбитость.",
+"Очередь в магазине не двигается 3 минуты.",
+"Сосед сверху сверлит в 22:00.",
+"Кто-то переставил твои вещи на столе, и ты всё не можешь найти.",
+"Пятница, 18:00 — а тебе прилетает срочная задача.",
+"Выключили свет, когда ты в душе.",
+"Мелкий камень попал в ботинок.",
+"Рис пригорел ко дну кастрюли.",
+"Порвалась нитка на любимых штанах.",
+"Комар прожужжал всю ночь, но не укусил — просто бесил звуком.",
+"Открыл окно — и залетела муха.",
+"Наконец нашёл зарядку — а она не подходит.",
+"Кредитная карта не читается с первого раза.",
+"Кран капает каждые 2 секунды.",
+"Пролил воду на клавиатуру — только каплю, но страшно.",
+"Закончилось место на телефоне для фото.",
+"Случайно удалил нужную заметку.",
+"Холодный пол, а тапки ушли под диван.",
+"Случайно отправил голосовое, где молчишь 10 секунд.",
+"Всё сделал, а под конец дня понял — это был не тот список задач.",
+"Сломался ноутбук.",
+"Нечем платить аренду в этом месяце.",
+"Человек, который тебе нравится, игнорирует тебя.",
+"Сильно поссорился с другом.",
+"Заболел в пятницу вечером — вся неделя насмарку.",
+"Соседи сверху затеяли ремонт на месяц.",
+"Украли велосипед.",
+"Начальник при всех раскритиковал твою работу.",
+"Машина не заводится с утра, а надо на важную встречу.",
+"Потерял банковскую карту в день зарплаты.",
+"Испортил любимую вещь в химчистке.",
+"Забыл про день рождения близкого — поздравляешь в 23:30.",
+"Прорвало трубу под раковиной — затопило кухню.",
+"Взломали аккаунт в соцсетях или почту.",
+"Ошибка в налоговой — пришёл штраф по ошибке.",
+"Друг занял деньги и пропал.",
+"Провалил важный экзамен или собеседование.",
+"Соседская собака гавкает каждую ночь с 2 до 5 утра.",
+"Приготовил ужин на час, а гости не пришли.",
+"Кошелёк украли в общественном транспорте.",
+"Залил соседей снизу из-за своей стиральной машины.",
+"Кот разодрал новый диван в хлам.",
+"Не можешь выспаться уже неделю из-за стресса.",
+"Сломалась стиральная машина, а белья накопилось на месяц.",
+"Уволили без выходного пособия.",
+"Разбили любимую кружку — память.",
+"Пришло письмо от бывшего с текстом «надо поговорить».",
+"Поцарапал чужую машину во дворе.",
+"Дома закончились все лекарства, а аптека закрыта.",
+"Друг рассказал твой секрет кому-то ещё.",
+"Обманул продавец в интернет-магазине.",
+"Работаешь уже три года, а повышения нет.",
+"Чувствуешь себя невидимым в своей семье.",
+"Не можешь найти работу уже несколько месяцев.",
+"Поругался с родителями из-за старых обид.",
+"Ты один, и давно.",
+"Никто не написал первым уже несколько дней.",
+"Чувствуешь, что тебя не слышат на работе.",
+"Друзья куда-то звали, но тебя не позвали.",
+"Ты потерял смысл в том, что делаешь.",
+"Ощущение, что жизнь проходит мимо.",
+"Тебя всё раздражает, и ты не понимаешь почему.",
+"Чувствуешь вину за что-то, что давно уже нельзя исправить.",
+"Не можешь начать важное дело — откладываешь уже месяцами.",
+"Боишься, что не оправдаешь чужих ожиданий.",
+"Тебе кажется, что ты хуже всех справляешься с жизнью.",
+"Ты устал улыбаться и делать вид, что всё хорошо.",
+"Тебе одиноко в толпе.",
+"Не знаешь, чего хочешь от жизни.",
+"Тебя бросили, и ты всё ещё не понял почему.",
+"Твои старые друзья разъехались, и вы больше не близки.",
+"Ты боишься стать ненужным.",
+"Ты боишься, что никогда не найдёшь свой путь.",
+"Ты думаешь о человеке, который давно о тебе не думает.",
+"Тебя недооценивают, и это больно.",
+"Тебе трудно просить о помощи, хотя она нужна.",
+"Ты чувствуешь себя застрявшим там, где тебе не место.",
+"Тебе кажется, что ты разочаровываешь людей, которых любишь.",
+"Ты давно не плакал — и не знаешь, хорошо это или плохо.",
+"Ты боишься, что тебя никогда по-настоящему не поймут.",
+"Ты сказал что-то злое близкому человеку и не можешь забыть.",
+"Ты завидуешь и стыдишься этой зависти.",
+"Тебе скучно в отношениях, но ты боишься уйти.",
+"Ты ждёшь звонка, который так и не приходит.",
+"Ты слышишь критику громче, чем похвалу.",
+"Тебе трудно принимать решения, потому что ты боишься ошибиться.",
+"Ты хочешь перемен, но не знаешь, с чего начать.",
+"Твои отношения трещат по швам.",
+"Тебе нужны деньги, а гордость не даёт попросить.",
+"Ты пропустил важный момент, и теперь его не вернуть.",
+"Ты опять не сдержался и сказал лишнее.",
+"Ты боишься старости.",
+"Ты потерял интерес к тому, что раньше любил.",
+"Ты устал быть сильным.",
+"Ты потерял работу. Ту, которой очень дорожил.",
+"Твой ребёнок не разговаривает с тобой уже несколько недель.",
+"Ты узнал, что тебя обсуждали за спиной.",
+"Тебе отказали в кредите, когда он был очень нужен.",
+"Твои планы на год рухнули за один день.",
+"Ты много работаешь, но денег всё равно не хватает.",
+"Ты чувствуешь себя чужим в собственной семье.",
+"Тебя предал человек, которому ты доверял.",
+"Ты сделал всё правильно — и всё равно ничего не вышло.",
+"Тебе отказали в том, о чём ты давно мечтал.",
+"У тебя рак.",
+"Твой ребёнок тяжело болен.",
+"Ты живёшь с хронической болью каждый день.",
+"Ты потерял самого близкого человека.",
+"Тебе ампутировали конечность, и ты учишься жить заново.",
+"Твой ребёнок умирает, и ты ничего не можешь сделать.",
+"Ты ухаживаешь за родителем с деменцией, который тебя не узнаёт.",
+"Ты пережил инсульт и потерял речь — понимаешь всё, но не можешь ответить.",
+"Твой близкий покончил с собой, и ты нашёл его тело.",
+"У тебя БАС — тело умирает, а разум остаётся ясным.",
+"Ты похоронил супруга после сорока лет брака.",
+"Твой ребёнок родился с неизлечимым генетическим заболеванием.",
+"Ты ослеп внезапно из-за осложнений.",
+"Твой лучший друг умер, а ты не заметил, что ему было плохо.",
+"Твой ребёнок болен лейкемией, и костный мозг никто не может дать.",
+"Ты ухаживаешь за умирающим мужем, а сама больна раком груди.",
+"Ты потерял двоих детей в аварии — выжил только ты.",
+"Ты сломал позвоночник и остался парализован навсегда.",
+"Ты живёшь с хронической депрессией — каждое утро как пытка.",
+"Твоя жена умерла при родах, а ребёнок выжил. Ты один.",
+"Ты сидел с умершим близким сутки, потому что некому было приехать.",
+"Твоя мать умерла от рака, не успев попрощаться.",
+"Ты ухаживаешь за ребёнком с тяжёлым аутизмом — он не может говорить.",
+"Ты тонешь в долгах и не видишь выхода.",
+"Твой дом сгорел вместе со всеми фото и памятью.",
+"Ты живёшь с виной за смерть человека.",
+"Ты потерял всё, но продолжаешь дышать — и не знаешь, проклятие это или надежда.",
+"Твой близкий умер от болезни Альцгеймера, забыв, кто ты.",
+"Тебе диагностировали рак костей — боли такие, что морфин не помогает.",
+"У тебя синдром хронической усталости — ты спишь по 16 часов и всё равно разбит.",
+"Ты пережил клиническую смерть и теперь живёшь в постоянном страхе.",
+"Твой ребёнок стал зависимым, и ты не знаешь, чем помочь.",
+"Ты узнал, что тебе изменяли все эти годы.",
+"Тебя оклеветали, и ты не можешь доказать правду.",
+"Ты беженец — и уже несколько лет без дома и документов.",
+"Ты сидел в тюрьме за чужое преступление.",
+"Ты видел, как умирает человек, и не мог помочь.",
+"Твои родители развелись, когда тебе было пять — и ты до сих пор чувствуешь вину.",
+"Ты узнал, что все твои убеждения — это ложь.",
+"Ты потерял веру в людей после предательства.",
+"Ты намеренно причинял боль другим — и теперь не можешь с этим жить.",
+"Ты выжил, но все, кого ты любил, умерли.",
+"Ты понимаешь, что никогда не сможешь простить себя — и это правильное понимание.",
+"Ты живёшь и знаешь, что каждый день может быть последним — для тебя или для того, кого ты любишь."
+];
+
+// ── NAVIGATION ────────────────────────────────────────────────
+const s1 = document.getElementById('screen1');
+const s2 = document.getElementById('screen2');
+const s3 = document.getElementById('screen3');
+
+function showScreen(el, fromEl) {
+  fromEl.classList.add('hidden');
+  el.classList.remove('hidden');
+  // trigger animations on screen2
+  if (el === s2) {
+    ['s2label','s2title','s2wrap','s2actions'].forEach(id => {
+      const node = document.getElementById(id);
+      node.classList.remove('show');
+      void node.offsetWidth;
+      node.classList.add('show');
+    });
+    document.getElementById('problemInput').value = '';
+    document.getElementById('problemInput').focus();
+  }
+  if (el === s3) {
+    ['r3label','r3text','r3div','r3actions'].forEach(id => {
+      const node = document.getElementById(id);
+      node.classList.remove('show');
+      void node.offsetWidth;
+    });
+  }
+}
+
+document.getElementById('btnTry').addEventListener('click', () => showScreen(s2, s1));
+document.getElementById('btnBack').addEventListener('click', () => showScreen(s1, s2));
+document.getElementById('btnAgain').addEventListener('click', () => showScreen(s2, s3));
+
+document.getElementById('btnNew').addEventListener('click', () => {
+  showProblem();
+});
+
+document.getElementById('btnSwap').addEventListener('click', () => {
+  const val = document.getElementById('problemInput').value.trim();
+  if (!val) {
+    document.getElementById('problemInput').classList.add('shake');
+    setTimeout(() => document.getElementById('problemInput').classList.remove('shake'), 500);
+    return;
+  }
+  showScreen(s3, s2);
+  setTimeout(showProblem, 400);
+});
+
+let lastIndex = -1;
+function showProblem() {
+  let idx;
+  do { idx = Math.floor(Math.random() * problems.length); } while (idx === lastIndex);
+  lastIndex = idx;
+  const text = problems[idx];
+
+  ['r3label','r3div','r3actions'].forEach(id => {
+    const node = document.getElementById(id);
+    node.classList.remove('show');
+    void node.offsetWidth;
+    node.classList.add('show');
+  });
+
+  const container = document.getElementById('r3text');
+  const content = document.getElementById('r3content');
+  const cursor = document.getElementById('typeCursor');
+
+  container.classList.remove('show');
+  void container.offsetWidth;
+
+  content.textContent = '';
+  cursor.classList.add('active');
+  container.style.opacity = '1';
+  container.style.filter = 'blur(0)';
+
+  let i = 0;
+  const speed = Math.max(18, Math.min(38, Math.round(2200 / text.length)));
+  const timer = setInterval(() => {
+    content.textContent += text[i];
+    i++;
+    if (i >= text.length) {
+      clearInterval(timer);
+      setTimeout(() => cursor.classList.remove('active'), 900);
+    }
+  }, speed);
+}
+
+// tiny shake style
+const style = document.createElement('style');
+style.textContent = `
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 60%{transform:translateX(6px)} 80%{transform:translateX(-3px)} }
+  .shake { animation: shake 0.4s ease; }
+`;
+document.head.appendChild(style);
+</script>
+</body>
+</html>
